@@ -36,7 +36,7 @@ Read 4 sequences of length 8
 
 % cat distances.tab
 
-snp-dists 2.1.0 seq1    seq2    seq3    seq4
+snp-dists 2.2.0 seq1    seq2    seq3    seq4
 seq1            0       1       2       3
 seq2            1       0       3       4
 seq3            2       3       0       4
@@ -107,6 +107,8 @@ OPTIONS
   -c       Use comma instead of tab in output
   -b       Blank top left corner cell
   -x INT   Stop counting distance beyond this [9999999]
+  -r STR   Only compare these reference ID(s) vs all (ID,ID2 or @file)
+  -e STR   Exclude these sequence ID(s) (ID,ID2 or @file)
 URL
   https://github.com/tseemann/snp-dists
 ```
@@ -116,7 +118,7 @@ URL
 Prints the name and version separated by a space in standard Unix fashion.
 
 ```
-snp-dists 2.1.0
+snp-dists 2.2.0
 ```
 
 ### `snp-dists -j INT` (multi-threading)
@@ -134,7 +136,7 @@ Don't print informational messages, only errors.
 ### `snp-dists -c` (CSV instead of TSV)
 
 ```
-snp-dists 2.1.0,seq1,seq2,seq3,seq4
+snp-dists 2.2.0,seq1,seq2,seq3,seq4
 seq1,0,1,2,3
 seq2,1,0,3,4
 seq3,2,3,0,4
@@ -252,6 +254,31 @@ keeping on counting. The `-x` option allows you
 to "short-circuit" the counting. This can reduce
 computation time significantly on large
 alignments if you only care about small distances.
+
+### `snp-dists -r STR` (compare reference/query IDs vs all)
+
+Only compute rows for the specified sequence ID(s) against all sequences in
+the alignment (`O(K·N)` instead of `O(N²)`). Accepts a single ID,
+comma-separated IDs, `@file` (one ID per line), or repeated `-r` flags.
+Works with TSV, CSV, and molten (`-m`) output (cannot be combined with `-p` or `-L`).
+
+```
+snp-dists -m -r seq2 test/good.aln
+snp-dists -r seq1,seq4 test/good.aln
+snp-dists -r @queries.txt test/good.aln
+```
+
+### `snp-dists -e STR` (exclude sequence IDs)
+
+Exclude the specified sequence ID(s) when loading the alignment. Accepts a
+single ID, comma-separated IDs, `@file` (one ID per line), or repeated `-e`
+flags. Works with all output formats and can be combined with `-r`.
+
+```
+snp-dists -e Reference test/good.aln
+snp-dists -e @exclude.txt test/good.aln
+snp-dists -m -r seq2 -e seq4 test/good.aln
+```
 
 ## Issues
 

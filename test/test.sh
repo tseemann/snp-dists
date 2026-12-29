@@ -162,6 +162,84 @@ setup() {
   run ! $bin -mp good.aln
   [[ "$output" =~ "ERROR" ]]
 }
+@test "Exclude -e single ID" {
+  run -0 $exe -c -e seq4 good.aln
+  [[ "${#lines[@]}" -eq 4 ]]
+  [[ "${lines[0]}" == ",seq1,seq2,seq3" ]]
+  [[ "${lines[3]}" == "seq3,2,3,0" ]]
+}
+@test "Exclude -e comma-separated and repeatable" {
+  run -0 $exe -c -e seq2,seq4 good.aln
+  [[ "${#lines[@]}" -eq 3 ]]
+  [[ "${lines[0]}" == ",seq1,seq3" ]]
+  [[ "${lines[2]}" == "seq3,2,0" ]]
+  run -0 $exe -c -e seq2 -e seq4 good.aln
+  [[ "${#lines[@]}" -eq 3 ]]
+  [[ "${lines[0]}" == ",seq1,seq3" ]]
+}
+@test "Exclude -e @file" {
+  printf 'seq2\n\nseq4\n' > "$BATS_TEST_TMPDIR/excl.txt"
+  run -0 $exe -c -e "@$BATS_TEST_TMPDIR/excl.txt" good.aln
+  [[ "${#lines[@]}" -eq 3 ]]
+  [[ "${lines[0]}" == ",seq1,seq3" ]]
+}
+@test "Exclude -e with PHYLIP -p" {
+  run -0 $bin -qp -e seq4 good.aln
+  [[ "${lines[0]}" == "    3" ]]
+  [[ "${lines[1]}" == "seq1       0 1 2" ]]
+  [[ "${lines[3]}" == "seq3       2 3 0" ]]
+}
+@test "Exclude -e all sequences fails" {
+  run ! $bin -e seq1,seq2,seq3,seq4 good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Exclude -e nonexistent @file fails" {
+  run ! $bin -e "@$BATS_TEST_TMPDIR/missing.txt" good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Reference -r single ID (matrix)" {
+  run -0 $exe -c -r seq2 good.aln
+  [[ "${#lines[@]}" -eq 2 ]]
+  [[ "${lines[0]}" == ",seq1,seq2,seq3,seq4" ]]
+  [[ "${lines[1]}" == "seq2,1,0,3,4" ]]
+}
+@test "Reference -r single ID (MOLTEN)" {
+  run -0 $exe -cm -r seq2 good.aln
+  [[ "${#lines[@]}" -eq 4 ]]
+  [[ "${lines[0]}" == "seq2,seq1,1" ]]
+  [[ "${lines[1]}" == "seq2,seq2,0" ]]
+  [[ "${lines[2]}" == "seq2,seq3,3" ]]
+  [[ "${lines[3]}" == "seq2,seq4,4" ]]
+}
+@test "Reference -r multiple IDs via @file" {
+  printf 'seq4\nseq1\n' > "$BATS_TEST_TMPDIR/refs.txt"
+  run -0 $exe -c -r "@$BATS_TEST_TMPDIR/refs.txt" good.aln
+  [[ "${#lines[@]}" -eq 3 ]]
+  [[ "${lines[1]}" == "seq1,0,1,2,3" ]]
+  [[ "${lines[2]}" == "seq4,3,4,4,0" ]]
+}
+@test "Reference -r combined with -e" {
+  run -0 $exe -cm -r seq2 -e seq4 good.aln
+  [[ "${#lines[@]}" -eq 3 ]]
+  [[ "${lines[0]}" == "seq2,seq1,1" ]]
+  [[ "${lines[1]}" == "seq2,seq2,0" ]]
+  [[ "${lines[2]}" == "seq2,seq3,3" ]]
+}
+@test "Reference -r with threading (-j 4)" {
+  $exe -cm -r seq2 -j 1 good.aln > "$BATS_TEST_TMPDIR/ref_j1.csv"
+  $exe -cm -r seq2 -j 4 good.aln > "$BATS_TEST_TMPDIR/ref_j4.csv"
+  run -0 diff -u "$BATS_TEST_TMPDIR/ref_j1.csv" "$BATS_TEST_TMPDIR/ref_j4.csv"
+}
+@test "Reference -r unknown ID fails" {
+  run ! $bin -r seq99 good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Conflicting -r with -p or -L fails" {
+  run ! $bin -p -r seq1 good.aln
+  [[ "$output" =~ "ERROR" ]]
+  run ! $bin -L -r seq1 good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
 
 @test "Huge 50 seq x 5,000,000 sites" {
   run -0 $bin -c huge.afa.gz
