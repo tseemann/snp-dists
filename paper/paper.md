@@ -31,7 +31,7 @@ bibliography: paper.bib
 
 # Summary
 
-`snp-dists` is a command line bioinformatics tools for transforming
+`snp-dists` is a command line bioinformatics tool for transforming
 a multiple DNA sequence alignment into a distance matrix. It can handle
 up to 100,000 sequences (compile time constant) 
 of length only limited by available memory. Alignments must be
@@ -52,7 +52,7 @@ surveillance.
 `snp-dists` is written in C and is packaged in the Conda
 and Homebrew software management systems for easy installation.
 The source code for `snp-dists` has been archived to Zenodo [@zenodo]
-and is under continuing development on Github [@github].
+and is under continuing development on GitHub [@github].
 
 # References
 

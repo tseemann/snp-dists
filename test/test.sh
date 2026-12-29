@@ -50,7 +50,7 @@ setup() {
 @test "Good CSV -c" {
   run bats_pipe -0 $exe -c good.aln \| $compare - good-c.res
 }
-@test "Good CSV -c MOLTEN -c" {
+@test "Good CSV -c MOLTEN -m" {
   run bats_pipe -0 $exe -c -m good.aln \| $compare - good-c-m.res
 }
 @test "MOLTEN with header -t" {
@@ -76,13 +76,13 @@ setup() {
 @test "Lowercase" {
   run bats_pipe -0 $exe lowercase.aln \| $compare - lowercase.res
 }
-@test "Anbiguous" {
+@test "Ambiguous" {
   run bats_pipe -0 $exe ambig.aln \| $compare - ambig.res
 }
-@test "Anbiguous -a" {
+@test "Ambiguous -a" {
   run bats_pipe -0 $exe -a ambig.aln \| $compare - ambig-a.res
 }
-@test "Anbiguous -c -m" {
+@test "Ambiguous -c -m" {
   run bats_pipe -0 $exe -c -m ambig.aln \| $compare - ambig-c-m.res
 }
 

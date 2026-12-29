@@ -92,11 +92,11 @@ OPTIONS
   -a       Count all differences not just [AGTC]
   -k       Keep case, don't uppercase all letters
   -m       Output MOLTEN instead of TSV
-  -L       Ootput lower-trangle only (unique pairs)
+  -L       Output lower-triangle only (unique pairs)
   -c       Use comma instead of tab in output
   -b       Blank top left corner cell
   -t       Add column headers when using molten format
-  -x INT   Stop counting distance beyond this [99999]
+  -x INT   Stop counting distance beyond this [9999999]
 URL
   https://github.com/tseemann/snp-dists
 ```
@@ -200,18 +200,18 @@ seq1        seq2        1
 seq1        seq3        2
 <snip>
 ```
-### `snp-dists -x INT` (stop counting after `INT` SNPs
+### `snp-dists -x INT` (stop counting after `INT` SNPs)
 
 Once a distance between two samples becomes
 very large there is often not much point 
-keeping on counting. Th` -x` option allows you
+keeping on counting. The `-x` option allows you
 to "short-circuit" the counting. This can reduce
 computation time significantly on large
-alignment is you only care about small distance.
+alignments if you only care about small distances.
 
 ## Issues
 
-Report bugs and give suggesions on the
+Report bugs and give suggestions on the
 [Issues page](https://github.com/tseemann/snp-dists/issues)
 
 ## Related software
