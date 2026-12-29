@@ -7,8 +7,6 @@
 
 # snp-dists
 
-<img src="snp-dists-logo.jpg" width="192" align="right" />
-
 Convert a FASTA alignment
 into SNP distance matrix file
 or MOLTEN distance file.
@@ -16,9 +14,9 @@ Can handle huge matrices due to
 full multi-theadeing and 
 short-circuiting for very distant samples.
 
-<br clear=="right"/>
-
 ## Quick Start
+
+<img src="snp-dists-logo.jpg" width="192" align="right" />
 
 ```
 % cat test/good.aln
