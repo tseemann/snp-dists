@@ -216,6 +216,7 @@ Report bugs and give suggestions on the
 
 ## Related software
 
+* [Distle](https://github.com/KHajji/distle)
 * [pairsnp](https://github.com/gtonkinhill/pairsnp)
 * [Disty](https://github.com/c2-d2/disty)
 * [Panito](https://github.com/sanger-pathogens/panito)
