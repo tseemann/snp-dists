@@ -38,7 +38,7 @@ seq4            3       4       4       0
 
 ## Installation
 
-`snp-dists` is written in C to the C99 standard and only depends on `zlib`.
+`snp-dists` is written in C to the C99 standard and depends on `zlib` and OpenMP.
 
 ### Bioconda
 ```
@@ -82,20 +82,22 @@ make install
 ### `snp-dists -h` (help)
 
 ```
+SYNOPSIS
+  Pairwise SNP distance matrix from a FASTA alignment
 USAGE
   snp-dists [opts] aligned.fasta[.gz] > matrix.tsv
 OPTIONS
   -h       Show this help
   -v       Print version and exit
-  -j CPUS  Threads to use [1]
+  -j INT   Threads to use [1]
   -q       Quiet mode; no progress messages
   -a       Count all differences not just [AGTC]
   -k       Keep case, don't uppercase all letters
   -m       Output MOLTEN instead of TSV
   -L       Output lower-triangle only (unique pairs)
+  -t       Add header to MOLTEN output
   -c       Use comma instead of tab in output
   -b       Blank top left corner cell
-  -t       Add column headers when using molten format
   -x INT   Stop counting distance beyond this [9999999]
 URL
   https://github.com/tseemann/snp-dists
@@ -107,6 +109,14 @@ Prints the name and version separated by a space in standard Unix fashion.
 
 ```
 snp-dists 0.9.0
+```
+
+### `snp-dists -j INT` (multi-threading)
+
+Use `INT` OpenMP threads to compute the distance matrix in parallel (default `1`).
+
+```
+snp-dists -j 4 test/good.aln > distances.tab
 ```
 
 ### `snp-dists -q` (quiet mode)
@@ -141,6 +151,7 @@ seq2	1	0
 seq3	2	3	0
 seq4	3	4	4	0
 ```
+Can also be combined with `-m` (`snp-dists -m -L`) to output unique pairs only in molten format.
 
 ## Advanced options
 
