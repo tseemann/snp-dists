@@ -11,7 +11,7 @@ Convert a FASTA alignment
 into SNP distance matrix file
 or MOLTEN distance file.
 Can handle huge matrices due to
-full multi-theadeing and 
+full multi-threading and
 short-circuiting for very distant samples.
 
 ## Quick Start
@@ -36,7 +36,7 @@ Read 4 sequences of length 8
 
 % cat distances.tab
 
-snp-dists 0.7   seq1    seq2    seq3    seq4
+snp-dists 2.0.0 seq1    seq2    seq3    seq4
 seq1            0       1       2       3
 seq2            1       0       3       4
 seq3            2       3       0       4
@@ -115,7 +115,7 @@ URL
 Prints the name and version separated by a space in standard Unix fashion.
 
 ```
-snp-dists 0.9.0
+snp-dists 2.0.0
 ```
 
 ### `snp-dists -j INT` (multi-threading)
@@ -133,7 +133,7 @@ Don't print informational messages, only errors.
 ### `snp-dists -c` (CSV instead of TSV)
 
 ```
-snp-dists 0.7.0,seq1,seq2,seq3,seq4
+snp-dists 2.0.0,seq1,seq2,seq3,seq4
 seq1,0,1,2,3
 seq2,1,0,3,4
 seq3,2,3,0,4

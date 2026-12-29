@@ -1,7 +1,7 @@
 
 CC = gcc
 CFLAGS = -Wall -Wextra -Ofast -std=c99 -fopenmp
-LIBS = -lz -lm
+LIBS = -lz
 
 EXE = snp-dists
 PREFIX = $(HOME)/.local

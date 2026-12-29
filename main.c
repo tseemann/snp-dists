@@ -1,13 +1,17 @@
 #include "kseq.h"
+#include <ctype.h>
+#include <errno.h>
 #include <getopt.h>
+#include <limits.h>
+#include <omp.h>
+#include <stdint.h>
 #include <stdio.h>
-#include <sys/stat.h>
-#include <sys/types.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <zlib.h>
-#include <omp.h>
 
-#define VERSION "1.2.0"
+#define VERSION "2.0.0"
 #define EXENAME "snp-dists"
 #define GITHUB_URL "https://github.com/tseemann/snp-dists"
 
@@ -19,13 +23,80 @@ int cpus = 1;
 KSEQ_INIT(gzFile, gzread)
 
 //------------------------------------------------------------------------
-size_t distance(const char* restrict a, const char* restrict b, size_t L, size_t maxdiff)
+static void* xmalloc(size_t size)
 {
-  size_t diff=0;
-  for (size_t i=0; i < L; i++) {
-    if (a[i] != b[i] && a[i] != IGNORE_CHAR && b[i] != IGNORE_CHAR) {
-      diff++;
-      if (diff >= maxdiff) return maxdiff;
+  void* p = malloc(size);
+  if (!p) {
+    fprintf(stderr, "ERROR: Out of memory allocating %zu bytes\n", size);
+    exit(EXIT_FAILURE);
+  }
+  return p;
+}
+
+static void* xcalloc(size_t nmemb, size_t size)
+{
+  void* p = calloc(nmemb, size);
+  if (!p) {
+    fprintf(stderr, "ERROR: Out of memory allocating %zu bytes\n", nmemb * size);
+    exit(EXIT_FAILURE);
+  }
+  return p;
+}
+
+//------------------------------------------------------------------------
+static int parse_positive_int(const char* s, const char* optname)
+{
+  if (!s || *s == '\0') {
+    fprintf(stderr, "ERROR: %s requires a positive integer\n", optname);
+    exit(EXIT_FAILURE);
+  }
+  errno = 0;
+  char* end = NULL;
+  long val = strtol(s, &end, 10);
+  if (errno != 0 || *end != '\0' || val < 1 || val > INT_MAX) {
+    fprintf(stderr, "ERROR: %s must be a positive integer (got '%s')\n", optname, s);
+    exit(EXIT_FAILURE);
+  }
+  return (int)val;
+}
+
+static size_t parse_nonneg_size(const char* s, const char* optname)
+{
+  if (!s || *s == '\0' || *s == '-') {
+    fprintf(stderr, "ERROR: %s must be a non-negative integer (got '%s')\n",
+            optname, s ? s : "");
+    exit(EXIT_FAILURE);
+  }
+  errno = 0;
+  char* end = NULL;
+  unsigned long long val = strtoull(s, &end, 10);
+  if (errno != 0 || *end != '\0' || val > SIZE_MAX) {
+    fprintf(stderr, "ERROR: %s must be a non-negative integer (got '%s')\n", optname, s);
+    exit(EXIT_FAILURE);
+  }
+  return (size_t)val;
+}
+
+//------------------------------------------------------------------------
+size_t distance(const char* restrict a, const char* restrict b, size_t L,
+                size_t maxdiff, int allchars)
+{
+  if (maxdiff == 0) return 0;
+
+  size_t diff = 0;
+  if (allchars) {
+    for (size_t i = 0; i < L; i++) {
+      if (a[i] != b[i]) {
+        diff++;
+        if (diff >= maxdiff) return maxdiff;
+      }
+    }
+  } else {
+    for (size_t i = 0; i < L; i++) {
+      if (a[i] != b[i] && a[i] != IGNORE_CHAR && b[i] != IGNORE_CHAR) {
+        diff++;
+        if (diff >= maxdiff) return maxdiff;
+      }
     }
   }
   return diff;
@@ -63,13 +134,13 @@ int main(int argc, char* argv[])
 {
   // parse command line parameters
   int opt, quiet = 0, csv = 0, corner = 1, allchars = 0, keepcase = 0;
-  int  moltenheader = 0, molten = 0, maxdiff = 9999999;
-  int lower = 0;
+  int moltenheader = 0, molten = 0, lower = 0;
+  size_t maxdiff = 9999999;
 
   while ((opt = getopt(argc, argv, "hj:qcakmtbx:vL")) != -1) {
     switch (opt) {
       case 'h': show_help(EXIT_SUCCESS); break;
-      case 'j': cpus = atoi(optarg); break;
+      case 'j': cpus = parse_positive_int(optarg, "-j"); break;
       case 'q': quiet = 1; break;
       case 'c': csv = 1; break;
       case 'a': allchars = 1; break;
@@ -78,7 +149,7 @@ int main(int argc, char* argv[])
       case 't': moltenheader = 1; break;
       case 'b': corner = 0; break;
       case 'L': lower = 1; break;
-      case 'x': maxdiff = atol(optarg); break;
+      case 'x': maxdiff = parse_nonneg_size(optarg, "-x"); break;
       case 'v': printf("%s %s\n", EXENAME, VERSION); exit(EXIT_SUCCESS);
       default: show_help(EXIT_FAILURE);
     }
@@ -96,7 +167,7 @@ int main(int argc, char* argv[])
     fprintf(stderr, "This is %s %s\n", EXENAME, VERSION);
 
   // override $OMP_NUM_THREADS
-  if (!quiet) 
+  if (!quiet)
     fprintf(stderr, "Will use %d threads.\n", cpus);
   omp_set_num_threads(cpus);
 
@@ -108,9 +179,9 @@ int main(int argc, char* argv[])
   }
 
   // load all the sequences
-  char** seq = calloc(MAX_SEQ, sizeof(char*));
-  char** name = calloc(MAX_SEQ, sizeof(char*));
-  ssize_t l, N=0, L=-1;
+  char** seq = xcalloc(MAX_SEQ, sizeof(char*));
+  char** name = xcalloc(MAX_SEQ, sizeof(char*));
+  ssize_t l, N = 0, L = -1;
   kseq_t* kseq = kseq_init(fp);
 
   while ((l = kseq_read(kseq)) >= 0) {
@@ -121,7 +192,7 @@ int main(int argc, char* argv[])
     // not first sequence - so ensure length matches first one
     if (l != L) {
       fprintf(stderr,
-              "ERROR: sequence #%zu '%s' has length %zu but expected %zu\n",
+              "ERROR: sequence #%zd '%s' has length %zd but expected %zd\n",
               N + 1, kseq->name.s, l, L);
       exit(EXIT_FAILURE);
     }
@@ -134,15 +205,15 @@ int main(int argc, char* argv[])
       exit(EXIT_FAILURE);
     }
     // save the sequence and name
-    seq[N] = (char*)calloc(kseq->seq.l + 1, sizeof(char));
+    seq[N] = xcalloc(kseq->seq.l + 1, sizeof(char));
     strcpy(seq[N], kseq->seq.s);
-    name[N] = (char*)calloc(kseq->name.l + 1, sizeof(char));
+    name[N] = xcalloc(kseq->name.l + 1, sizeof(char));
     strcpy(name[N], kseq->name.s);
 
     // uppercase all sequences
     if (!keepcase) {
       for (char* s = seq[N]; *s; s++) {
-        *s = toupper(*s);
+        *s = (char)toupper((unsigned char)*s);
       }
     }
 
@@ -161,61 +232,68 @@ int main(int argc, char* argv[])
   kseq_destroy(kseq);
   gzclose(fp);
 
+  if (l < -1) {
+    fprintf(stderr, "ERROR: Failed to read sequences from '%s' (error code %zd)\n",
+            fasta, l);
+    exit(EXIT_FAILURE);
+  }
+
   if (N < 1) {
     fprintf(stderr, "ERROR: file contained no sequences\n");
     exit(EXIT_FAILURE);
   }
 
   if (!quiet)
-    fprintf(stderr, "Read %zu sequences of length %zu\n", N, L);
+    fprintf(stderr, "Read %zd sequences of length %zd\n", N, L);
 
   // output TSV or CSV
   char sep = csv ? ',' : '\t';
-  size_t *d = malloc(N * sizeof(size_t));
 
   if (molten) {
-    // "molten" format, one row per pair
     if (moltenheader) {
       printf("sequence_1%csequence_2%cdistance\n", sep, sep);
     }
-#pragma omp parallel for
-    for (int j = 0; j < N; j++) {
-      int start = lower ? j : 0;
-      for (int i=start; i < N; i++) {
-        size_t d = distance(seq[j], seq[i], L, maxdiff);
-        printf("%s%c%s%c%zu\n", name[j], sep, name[i], sep, d);
-      }
-    }
-  }
-  else {
-    // regular TSV matrix output
-
+  } else {
     // header seq
     if (corner)
       printf("%s %s", EXENAME, VERSION);
-    for (int j = 0; j < N; j++) {
+    for (ssize_t j = 0; j < N; j++) {
       printf("%c%s", sep, name[j]);
     }
     printf("\n");
-
-    // Output the distance matrix to stdout
-    // (does full matrix, wasted computation i know)
-#pragma omp parallel for
-    for (int j = 0; j < N; j++) {
-      printf("%s", name[j]);
-      int end = lower ? j+1 : N;
-      for (int i=0; i < end; i++) {
-        // d[i] = distance(seq[j], seq[i], L, maxdiff);
-        size_t d = distance(seq[j], seq[i], L, maxdiff);
-        printf("%c%zu", sep, d);
-      }
-      printf("\n");
-    }
   }
-  free(d);
+
+  // Compute rows in parallel and print in deterministic row order
+#pragma omp parallel
+  {
+    size_t* row = xmalloc((size_t)N * sizeof(size_t));
+#pragma omp for ordered schedule(dynamic)
+    for (ssize_t j = 0; j < N; j++) {
+      ssize_t start = (molten && lower) ? j : 0;
+      ssize_t end = (!molten && lower) ? j + 1 : N;
+      for (ssize_t i = start; i < end; i++) {
+        row[i] = (i == j) ? 0 : distance(seq[j], seq[i], (size_t)L, maxdiff, allchars);
+      }
+#pragma omp ordered
+      {
+        if (molten) {
+          for (ssize_t i = start; i < end; i++) {
+            printf("%s%c%s%c%zu\n", name[j], sep, name[i], sep, row[i]);
+          }
+        } else {
+          printf("%s", name[j]);
+          for (ssize_t i = 0; i < end; i++) {
+            printf("%c%zu", sep, row[i]);
+          }
+          printf("\n");
+        }
+      }
+    }
+    free(row);
+  }
 
   // free memory
-  for (int k = 0; k < N; k++) {
+  for (ssize_t k = 0; k < N; k++) {
     free(seq[k]);
     free(name[k]);
   }

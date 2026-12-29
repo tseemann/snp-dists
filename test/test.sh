@@ -33,25 +33,62 @@ setup() {
   run ! $bin $dir
   [[ "$output" =~ "ERROR" ]]
 }
-@test "Empty input" {
+@test "Empty input (/dev/null)" {
   run ! $bin /dev/null
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Empty file (empty.aln)" {
+  run ! $bin empty.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Nonexistent file" {
+  run ! $bin does_not_exist.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Unequal sequence lengths (bad.aln)" {
+  run ! $bin bad.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Corrupt gzip input" {
+  printf '\x1f\x8b\x08\x00corruptdata' > "$BATS_TEST_TMPDIR/corrupt.aln.gz"
+  run ! $bin "$BATS_TEST_TMPDIR/corrupt.aln.gz"
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Invalid -j 0" {
+  run ! $bin -j 0 good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Invalid -j -1" {
+  run ! $bin -j -1 good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Invalid -j non-numeric" {
+  run ! $bin -j abc good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Invalid -x -1" {
+  run ! $bin -x -1 good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
+@test "Invalid -x non-numeric" {
+  run ! $bin -x abc good.aln
   [[ "$output" =~ "ERROR" ]]
 }
 
 @test "Singleton" {
-  run bats_pipe -0 $exe singleton.aln \| $compare - singleton.res
+  run -0 bats_pipe $exe singleton.aln \| $compare - singleton.res
 }
 @test "Good" {
-  run bats_pipe -0 $exe good.aln \| $compare - good.res
+  run -0 bats_pipe $exe good.aln \| $compare - good.res
 }
 @test "Good -L lower triangle" {
-  run bats_pipe -0 $bin -qcbL good.aln \| $compare - good-qcbL.res
+  run -0 bats_pipe $bin -qcbL good.aln \| $compare - good-qcbL.res
 }
 @test "Good CSV -c" {
-  run bats_pipe -0 $exe -c good.aln \| $compare - good-c.res
+  run -0 bats_pipe $exe -c good.aln \| $compare - good-c.res
 }
 @test "Good CSV -c MOLTEN -m" {
-  run bats_pipe -0 $exe -c -m good.aln \| $compare - good-c-m.res
+  run -0 bats_pipe $exe -c -m good.aln \| $compare - good-c-m.res
 }
 @test "MOLTEN with header -t" {
   run -0 $exe -m -t -c good.aln
@@ -67,34 +104,56 @@ setup() {
   run -0 $exe -bcx 1 good.aln
   [[ "${lines[4]}" =~ "seq4,1,1,1,0" ]]
 }
+@test "Maxdist -x 0" {
+  run -0 $exe -cx 0 good.aln
+  [[ "${lines[4]}" =~ "seq4,0,0,0,0" ]]
+}
 @test "Gzipped" {
-  run bats_pipe -0 $exe gzip.aln.gz \| $compare - gzip.res
+  run -0 bats_pipe $exe gzip.aln.gz \| $compare - gzip.res
 }
 @test "Lowercase -k" {
-  run bats_pipe -0 $exe -k lowercase.aln \| $compare - lowercase-k.res
+  run -0 bats_pipe $exe -k lowercase.aln \| $compare - lowercase-k.res
 }
 @test "Lowercase" {
-  run bats_pipe -0 $exe lowercase.aln \| $compare - lowercase.res
+  run -0 bats_pipe $exe lowercase.aln \| $compare - lowercase.res
 }
 @test "Ambiguous" {
-  run bats_pipe -0 $exe ambig.aln \| $compare - ambig.res
+  run -0 bats_pipe $exe ambig.aln \| $compare - ambig.res
 }
 @test "Ambiguous -a" {
-  run bats_pipe -0 $exe -a ambig.aln \| $compare - ambig-a.res
+  run -0 bats_pipe $exe -a ambig.aln \| $compare - ambig-a.res
 }
 @test "Ambiguous -c -m" {
-  run bats_pipe -0 $exe -c -m ambig.aln \| $compare - ambig-c-m.res
+  run -0 bats_pipe $exe -c -m ambig.aln \| $compare - ambig-c-m.res
+}
+@test "Literal dot ignored by default, counted with -a" {
+  printf '>s1\nA.TC\n>s2\nAGTC\n' > "$BATS_TEST_TMPDIR/dot.aln"
+  run -0 $exe -c "$BATS_TEST_TMPDIR/dot.aln"
+  [[ "${lines[1]}" == "s1,0,0" ]]
+  run -0 $exe -ca "$BATS_TEST_TMPDIR/dot.aln"
+  [[ "${lines[1]}" == "s1,0,1" ]]
+}
+@test "Threading matches single-threaded (matrix)" {
+  run -0 bats_pipe $exe -j 4 good.aln \| $compare - good.res
+}
+@test "Threading matches single-threaded (-L)" {
+  run -0 bats_pipe $bin -qcbL -j 4 good.aln \| $compare - good-qcbL.res
+}
+@test "Threading matches single-threaded (MOLTEN)" {
+  run -0 bats_pipe $exe -c -m -j 4 good.aln \| $compare - good-c-m.res
 }
 
 @test "Huge 50 seq x 5,000,000 sites" {
   run -0 $bin -c huge.afa.gz
   [[ "${lines[3]}" =~ "seq3," ]]
 }
-@test "Huge + threading" {
-  run -0 $bin -c -j $cpus huge.afa.gz
-  [[ "${lines[3]}" =~ "seq3," ]]
+@test "Huge + threading matches single-threaded" {
+  $exe -c -j 1 huge.afa.gz > "$BATS_TEST_TMPDIR/huge_j1.csv"
+  $exe -c -j "$cpus" huge.afa.gz > "$BATS_TEST_TMPDIR/huge_jn.csv"
+  run -0 diff -u "$BATS_TEST_TMPDIR/huge_j1.csv" "$BATS_TEST_TMPDIR/huge_jn.csv"
 }
-@test "Huge + threading + maxdiff 20 " {
-  run -0 $bin -c -j $cpus -x 20 huge.afa.gz
-  [[ "${lines[3]}" =~ "seq3," ]]
+@test "Huge + threading + maxdiff 20" {
+  $exe -c -m -L -x 20 -j 1 huge.afa.gz > "$BATS_TEST_TMPDIR/huge_x20_j1.csv"
+  $exe -c -m -L -x 20 -j "$cpus" huge.afa.gz > "$BATS_TEST_TMPDIR/huge_x20_jn.csv"
+  run -0 diff -u "$BATS_TEST_TMPDIR/huge_x20_j1.csv" "$BATS_TEST_TMPDIR/huge_x20_jn.csv"
 }
