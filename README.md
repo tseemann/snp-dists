@@ -36,7 +36,7 @@ Read 4 sequences of length 8
 
 % cat distances.tab
 
-snp-dists 2.0.0 seq1    seq2    seq3    seq4
+snp-dists 2.1.0 seq1    seq2    seq3    seq4
 seq1            0       1       2       3
 seq2            1       0       3       4
 seq3            2       3       0       4
@@ -101,6 +101,7 @@ OPTIONS
   -a       Count all differences not just [AGTC]
   -k       Keep case, don't uppercase all letters
   -m       Output MOLTEN instead of TSV
+  -p       Output PHYLIP distance matrix
   -L       Output lower-triangle only (unique pairs)
   -t       Add header to MOLTEN output
   -c       Use comma instead of tab in output
@@ -115,7 +116,7 @@ URL
 Prints the name and version separated by a space in standard Unix fashion.
 
 ```
-snp-dists 2.0.0
+snp-dists 2.1.0
 ```
 
 ### `snp-dists -j INT` (multi-threading)
@@ -133,7 +134,7 @@ Don't print informational messages, only errors.
 ### `snp-dists -c` (CSV instead of TSV)
 
 ```
-snp-dists 2.0.0,seq1,seq2,seq3,seq4
+snp-dists 2.1.0,seq1,seq2,seq3,seq4
 seq1,0,1,2,3
 seq2,1,0,3,4
 seq3,2,3,0,4
@@ -218,6 +219,31 @@ seq1        seq2        1
 seq1        seq3        2
 <snip>
 ```
+
+### `snp-dists -p` (PHYLIP distance matrix)
+
+Outputs a relaxed PHYLIP distance matrix suitable for tree-building tools such as `quicktree` and `rapidnj`:
+```
+    4
+seq1       0 1 2 3
+seq2       1 0 3 4
+seq3       2 3 0 4
+seq4       3 4 4 0
+```
+Combine with `-L` (`snp-dists -p -L`) for lower-triangular PHYLIP format:
+```
+    4
+seq1
+seq2       1
+seq3       2 3
+seq4       3 4 4
+```
+For example:
+```
+snp-dists -p test/good.aln | quicktree -in m /dev/stdin
+snp-dists -p test/good.aln > dists.phylip && rapidnj -i pd dists.phylip
+```
+
 ### `snp-dists -x INT` (stop counting after `INT` SNPs)
 
 Once a distance between two samples becomes

@@ -11,7 +11,7 @@
 #include <unistd.h>
 #include <zlib.h>
 
-#define VERSION "2.0.0"
+#define VERSION "2.1.0"
 #define EXENAME "snp-dists"
 #define GITHUB_URL "https://github.com/tseemann/snp-dists"
 
@@ -118,6 +118,7 @@ void show_help(int retcode)
       "  -a       Count all differences not just [AGTC]\n"
       "  -k       Keep case, don't uppercase all letters\n"
       "  -m       Output MOLTEN instead of TSV\n"
+      "  -p       Output PHYLIP distance matrix\n"
       "  -L       Output lower-triangle only (unique pairs)\n"
       "  -t       Add header to MOLTEN output\n"
       "  -c       Use comma instead of tab in output\n"
@@ -134,10 +135,10 @@ int main(int argc, char* argv[])
 {
   // parse command line parameters
   int opt, quiet = 0, csv = 0, corner = 1, allchars = 0, keepcase = 0;
-  int moltenheader = 0, molten = 0, lower = 0;
+  int moltenheader = 0, molten = 0, phylip = 0, lower = 0;
   size_t maxdiff = 9999999;
 
-  while ((opt = getopt(argc, argv, "hj:qcakmtbx:vL")) != -1) {
+  while ((opt = getopt(argc, argv, "hj:qcakmtbx:vLp")) != -1) {
     switch (opt) {
       case 'h': show_help(EXIT_SUCCESS); break;
       case 'j': cpus = parse_positive_int(optarg, "-j"); break;
@@ -146,6 +147,7 @@ int main(int argc, char* argv[])
       case 'a': allchars = 1; break;
       case 'k': keepcase = 1; break;
       case 'm': molten = 1; break;
+      case 'p': phylip = 1; break;
       case 't': moltenheader = 1; break;
       case 'b': corner = 0; break;
       case 'L': lower = 1; break;
@@ -153,6 +155,11 @@ int main(int argc, char* argv[])
       case 'v': printf("%s %s\n", EXENAME, VERSION); exit(EXIT_SUCCESS);
       default: show_help(EXIT_FAILURE);
     }
+  }
+
+  if (molten && phylip) {
+    fprintf(stderr, "ERROR: -m (molten) and -p (PHYLIP) cannot be used together\n");
+    exit(EXIT_FAILURE);
   }
 
   // require a filename argument
@@ -246,10 +253,12 @@ int main(int argc, char* argv[])
   if (!quiet)
     fprintf(stderr, "Read %zd sequences of length %zd\n", N, L);
 
-  // output TSV or CSV
-  char sep = csv ? ',' : '\t';
+  // output TSV, CSV, MOLTEN, or PHYLIP
+  char sep = phylip ? ' ' : (csv ? ',' : '\t');
 
-  if (molten) {
+  if (phylip) {
+    printf("    %zd\n", N);
+  } else if (molten) {
     if (moltenheader) {
       printf("sequence_1%csequence_2%cdistance\n", sep, sep);
     }
@@ -270,7 +279,7 @@ int main(int argc, char* argv[])
 #pragma omp for ordered schedule(dynamic)
     for (ssize_t j = 0; j < N; j++) {
       ssize_t start = (molten && lower) ? j : 0;
-      ssize_t end = (!molten && lower) ? j + 1 : N;
+      ssize_t end = phylip ? (lower ? j : N) : ((!molten && lower) ? j + 1 : N);
       for (ssize_t i = start; i < end; i++) {
         row[i] = (i == j) ? 0 : distance(seq[j], seq[i], (size_t)L, maxdiff, allchars);
       }
@@ -280,6 +289,16 @@ int main(int argc, char* argv[])
           for (ssize_t i = start; i < end; i++) {
             printf("%s%c%s%c%zu\n", name[j], sep, name[i], sep, row[i]);
           }
+        } else if (phylip) {
+          if (end > 0) {
+            printf("%-10s", name[j]);
+            for (ssize_t i = 0; i < end; i++) {
+              printf(" %zu", row[i]);
+            }
+          } else {
+            printf("%s", name[j]);
+          }
+          printf("\n");
         } else {
           printf("%s", name[j]);
           for (ssize_t i = 0; i < end; i++) {

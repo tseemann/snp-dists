@@ -142,6 +142,26 @@ setup() {
 @test "Threading matches single-threaded (MOLTEN)" {
   run -0 bats_pipe $exe -c -m -j 4 good.aln \| $compare - good-c-m.res
 }
+@test "PHYLIP -p" {
+  run -0 bats_pipe $bin -qp good.aln \| diff -u - good-p.res
+}
+@test "PHYLIP -p -L lower-triangle" {
+  run -0 bats_pipe $bin -qpL good.aln \| diff -u - good-pL.res
+}
+@test "PHYLIP -p with threading (-j 4)" {
+  run -0 bats_pipe $bin -qp -j 4 good.aln \| diff -u - good-p.res
+}
+@test "PHYLIP -p preserves long sequence names" {
+  printf '>very_long_sample_name_1\nAGTC\n>very_long_sample_name_2\nAGTA\n' > "$BATS_TEST_TMPDIR/long.aln"
+  run -0 $bin -qp "$BATS_TEST_TMPDIR/long.aln"
+  [[ "${lines[0]}" == "    2" ]]
+  [[ "${lines[1]}" == "very_long_sample_name_1 0 1" ]]
+  [[ "${lines[2]}" == "very_long_sample_name_2 1 0" ]]
+}
+@test "Conflicting -m and -p fails" {
+  run ! $bin -mp good.aln
+  [[ "$output" =~ "ERROR" ]]
+}
 
 @test "Huge 50 seq x 5,000,000 sites" {
   run -0 $bin -c huge.afa.gz
