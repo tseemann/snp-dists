@@ -243,6 +243,32 @@ static void print_row(const char* row_name, char** name, const size_t* row,
   }
 }
 
+static void print_row_u32(const char* row_name, char** name, const uint32_t* row,
+                          ssize_t start, ssize_t end, char sep, int molten, int phylip)
+{
+  if (molten) {
+    for (ssize_t i = start; i < end; i++) {
+      printf("%s%c%s%c%u\n", row_name, sep, name[i], sep, row[i]);
+    }
+  } else if (phylip) {
+    if (end > 0) {
+      printf("%-10s", row_name);
+      for (ssize_t i = 0; i < end; i++) {
+        printf(" %u", row[i]);
+      }
+    } else {
+      printf("%s", row_name);
+    }
+    printf("\n");
+  } else {
+    printf("%s", row_name);
+    for (ssize_t i = 0; i < end; i++) {
+      printf("%c%u", sep, row[i]);
+    }
+    printf("\n");
+  }
+}
+
 //------------------------------------------------------------------------
 void show_help(int retcode)
 {
@@ -495,8 +521,29 @@ int main(int argc, char* argv[])
     printf("\n");
   }
 
-  // Compute rows in parallel and print in deterministic row order
-  if (n_rows < cpus) {
+  // Exploit matrix symmetry (2x fewer comparisons, no ordered-print stalls)
+  // when computing full symmetric N*N and matrix fits within 512 MB.
+  const size_t max_sym_bytes = 512ULL << 20;
+  int use_sym_mat = (ref_ids.n == 0 && !lower && (size_t)L <= UINT32_MAX &&
+                     (size_t)N <= 11585 &&
+                     (size_t)N * (size_t)N * sizeof(uint32_t) <= max_sym_bytes);
+
+  if (use_sym_mat) {
+    uint32_t* mat = xmalloc((size_t)N * (size_t)N * sizeof(uint32_t));
+#pragma omp parallel for schedule(guided)
+    for (ssize_t j = 0; j < N; j++) {
+      mat[(size_t)j * (size_t)N + (size_t)j] = 0;
+      for (ssize_t i = 0; i < j; i++) {
+        size_t d = distance(seq[j], seq[i], (size_t)L, maxdiff, allchars);
+        mat[(size_t)j * (size_t)N + (size_t)i] = (uint32_t)d;
+        mat[(size_t)i * (size_t)N + (size_t)j] = (uint32_t)d;
+      }
+    }
+    for (ssize_t j = 0; j < N; j++) {
+      print_row_u32(name[j], name, mat + (size_t)j * (size_t)N, 0, N, sep, molten, phylip);
+    }
+    free(mat);
+  } else if (n_rows < cpus) {
     // Few rows (e.g. -r single reference): parallelize across columns
     size_t* row = xmalloc((size_t)N * sizeof(size_t));
     for (ssize_t r = 0; r < n_rows; r++) {
