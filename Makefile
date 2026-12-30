@@ -1,10 +1,10 @@
 
-CC = gcc
-CFLAGS = -Wall -Wextra -Ofast -std=c99 -fopenmp
-LIBS = -lz
+CC ?= gcc
+CFLAGS += -Wall -Wextra -Ofast -std=c99 -fopenmp
+LIBS += -lz
 
 EXE = snp-dists
-PREFIX = $(HOME)/.local
+PREFIX ?= $(HOME)/.local
 TESTDIR = test
 
 .PHONY: all check clean format

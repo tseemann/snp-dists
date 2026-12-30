@@ -36,7 +36,7 @@ Read 4 sequences of length 8
 
 % cat distances.tab
 
-snp-dists 2.3.0 seq1    seq2    seq3    seq4
+snp-dists 2.3.1 seq1    seq2    seq3    seq4
 seq1            0       1       2       3
 seq2            1       0       3       4
 seq3            2       3       0       4
@@ -119,7 +119,7 @@ URL
 Prints the name and version separated by a space in standard Unix fashion.
 
 ```
-snp-dists 2.3.0
+snp-dists 2.3.1
 ```
 
 ### `snp-dists -j INT` (multi-threading)
@@ -137,7 +137,7 @@ Don't print informational messages, only errors.
 ### `snp-dists -c` (CSV instead of TSV)
 
 ```
-snp-dists 2.3.0,seq1,seq2,seq3,seq4
+snp-dists 2.3.1,seq1,seq2,seq3,seq4
 seq1,0,1,2,3
 seq2,1,0,3,4
 seq3,2,3,0,4

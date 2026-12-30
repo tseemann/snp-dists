@@ -11,7 +11,7 @@
 #include <unistd.h>
 #include <zlib.h>
 
-#define VERSION "2.3.0"
+#define VERSION "2.3.1"
 #define EXENAME "snp-dists"
 #define GITHUB_URL "https://github.com/tseemann/snp-dists"
 
