@@ -36,7 +36,7 @@ Read 4 sequences of length 8
 
 % cat distances.tab
 
-snp-dists 2.2.0 seq1    seq2    seq3    seq4
+snp-dists 2.3.0 seq1    seq2    seq3    seq4
 seq1            0       1       2       3
 seq2            1       0       3       4
 seq3            2       3       0       4
@@ -100,6 +100,7 @@ OPTIONS
   -q       Quiet mode; no progress messages
   -a       Count all differences not just [AGTC]
   -k       Keep case, don't uppercase all letters
+  -g       Complete deletion: ignore any column with a gap/ignored base
   -m       Output MOLTEN instead of TSV
   -p       Output PHYLIP distance matrix
   -L       Output lower-triangle only (unique pairs)
@@ -118,7 +119,7 @@ URL
 Prints the name and version separated by a space in standard Unix fashion.
 
 ```
-snp-dists 2.2.0
+snp-dists 2.3.0
 ```
 
 ### `snp-dists -j INT` (multi-threading)
@@ -136,7 +137,7 @@ Don't print informational messages, only errors.
 ### `snp-dists -c` (CSV instead of TSV)
 
 ```
-snp-dists 2.2.0,seq1,seq2,seq3,seq4
+snp-dists 2.3.0,seq1,seq2,seq3,seq4
 seq1,0,1,2,3
 seq2,1,0,3,4
 seq3,2,3,0,4
@@ -280,6 +281,21 @@ snp-dists -e @exclude.txt test/good.aln
 snp-dists -m -r seq2 -e seq4 test/good.aln
 ```
 
+### `snp-dists -g` (complete deletion of gapped/ignored columns)
+
+By default, gaps and non-`[AGTC]` bases are ignored *pairwise*. With `-g`,
+any alignment column containing an ignored base (or `-` when combined with `-a`)
+in **any** sequence is removed before calculating distances.
+
+```
+snp-dists -g test/ambig.aln
+```
+
+## FAQ
+
+* **Reading from stdin**: Pass `-` as the filename to read a FASTA (or gzipped FASTA) stream from standard input, e.g. `cat test/good.aln | snp-dists -`.
+* **Which `snippy-core` file should I use?** Use `core.aln` for clean core SNP distances (it contains only the core variant sites, so it is much smaller and faster). Use `core.full.aln` if you want the full-length alignment including invariant sites and `N`/`-` masked regions (e.g. with `-a` or `-g`).
+
 ## Issues
 
 Report bugs and give suggestions on the
@@ -292,6 +308,7 @@ Report bugs and give suggestions on the
 * [Disty](https://github.com/c2-d2/disty)
 * [Panito](https://github.com/sanger-pathogens/panito)
 * [pairwise_snp_differences](https://github.com/MDU-PHL/pairwise_snp_differences/blob/master/pairwise_snp_differences.Rmd)
+* [plot_distance_matrix.py](https://github.com/mbhall88/bioscripts/tree/master/python#plot-distance-matrix) (interactive heatmap visualisation of `snp-dists` output)
 
 ## Licence
 

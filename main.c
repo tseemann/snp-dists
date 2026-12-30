@@ -11,7 +11,7 @@
 #include <unistd.h>
 #include <zlib.h>
 
-#define VERSION "2.2.0"
+#define VERSION "2.3.0"
 #define EXENAME "snp-dists"
 #define GITHUB_URL "https://github.com/tseemann/snp-dists"
 
@@ -258,6 +258,7 @@ void show_help(int retcode)
       "  -q       Quiet mode; no progress messages\n"
       "  -a       Count all differences not just [AGTC]\n"
       "  -k       Keep case, don't uppercase all letters\n"
+      "  -g       Complete deletion: ignore any column with a gap/ignored base\n"
       "  -m       Output MOLTEN instead of TSV\n"
       "  -p       Output PHYLIP distance matrix\n"
       "  -L       Output lower-triangle only (unique pairs)\n"
@@ -278,12 +279,12 @@ int main(int argc, char* argv[])
 {
   // parse command line parameters
   int opt, quiet = 0, csv = 0, corner = 1, allchars = 0, keepcase = 0;
-  int moltenheader = 0, molten = 0, phylip = 0, lower = 0;
+  int moltenheader = 0, molten = 0, phylip = 0, lower = 0, complete_del = 0;
   size_t maxdiff = 9999999;
   idlist_t ref_ids = {0};
   idlist_t exclude_ids = {0};
 
-  while ((opt = getopt(argc, argv, "hj:qcakmtbx:vLpe:r:")) != -1) {
+  while ((opt = getopt(argc, argv, "hj:qcakgmtbx:vLpe:r:")) != -1) {
     switch (opt) {
       case 'h': show_help(EXIT_SUCCESS); break;
       case 'j': cpus = parse_positive_int(optarg, "-j"); break;
@@ -291,6 +292,7 @@ int main(int argc, char* argv[])
       case 'c': csv = 1; break;
       case 'a': allchars = 1; break;
       case 'k': keepcase = 1; break;
+      case 'g': complete_del = 1; break;
       case 'm': molten = 1; break;
       case 'p': phylip = 1; break;
       case 't': moltenheader = 1; break;
@@ -336,8 +338,8 @@ int main(int argc, char* argv[])
     fprintf(stderr, "Will use %d threads.\n", cpus);
   omp_set_num_threads(cpus);
 
-  // open filename via libz
-  gzFile fp = gzopen(fasta, "r");
+  // open filename (or '-' for stdin) via libz
+  gzFile fp = (strcmp(fasta, "-") == 0) ? gzdopen(STDIN_FILENO, "r") : gzopen(fasta, "r");
   if (!fp) {
     fprintf(stderr, "ERROR: Could not open filename '%s'\n", fasta);
     exit(EXIT_FAILURE);
@@ -416,6 +418,36 @@ int main(int argc, char* argv[])
     if (excluded > 0)
       fprintf(stderr, "Excluded %zd sequences.\n", excluded);
     fprintf(stderr, "Read %zd sequences of length %zd\n", N, L);
+  }
+
+  // complete deletion (-g): remove any column containing a gap/ignored base
+  if (complete_del && L > 0) {
+    unsigned char* drop = xcalloc((size_t)L, 1);
+    const char mask_char = allchars ? '-' : IGNORE_CHAR;
+    for (ssize_t j = 0; j < N; j++) {
+      const char* s = seq[j];
+      for (ssize_t i = 0; i < L; i++) {
+        if (s[i] == mask_char) drop[i] = 1;
+      }
+    }
+    ssize_t newL = 0;
+    for (ssize_t i = 0; i < L; i++) {
+      if (!drop[i]) newL++;
+    }
+    if (newL < L) {
+      for (ssize_t j = 0; j < N; j++) {
+        char* s = seq[j];
+        ssize_t w = 0;
+        for (ssize_t i = 0; i < L; i++) {
+          if (!drop[i]) s[w++] = s[i];
+        }
+        s[w] = '\0';
+      }
+      if (!quiet)
+        fprintf(stderr, "Complete deletion (-g): kept %zd of %zd sites.\n", newL, L);
+      L = newL;
+    }
+    free(drop);
   }
 
   // determine which rows to compute (all sequences, or -r subset)

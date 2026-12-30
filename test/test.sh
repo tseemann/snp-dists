@@ -240,6 +240,27 @@ setup() {
   run ! $bin -L -r seq1 good.aln
   [[ "$output" =~ "ERROR" ]]
 }
+@test "Complete deletion -g on ambig.aln" {
+  run -0 $exe -cg ambig.aln
+  [[ "${lines[1]}" == "seq1,0,0,2,1,1" ]]
+  [[ "${lines[2]}" == "seq2,0,0,2,1,1" ]]
+  [[ "${lines[3]}" == "seq3,2,2,0,2,2" ]]
+  [[ "${lines[4]}" == "seq4,1,1,2,0,0" ]]
+}
+@test "Complete deletion -g -a drops only gap columns" {
+  run -0 $exe -cga ambig.aln
+  [[ "${lines[1]}" == "seq1,0,1,4,2,2" ]]
+  [[ "${lines[2]}" == "seq2,1,0,3,2,2" ]]
+}
+@test "Complete deletion -g when all columns have gaps" {
+  printf '>s1\n-A\n>s2\nT-\n' > "$BATS_TEST_TMPDIR/allgap.aln"
+  run -0 $exe -cg "$BATS_TEST_TMPDIR/allgap.aln"
+  [[ "${lines[1]}" == "s1,0,0" ]]
+  [[ "${lines[2]}" == "s2,0,0" ]]
+}
+@test "Read from stdin with '-'" {
+  run -0 bats_pipe cat good.aln \| $exe - \| $compare - good.res
+}
 
 @test "Huge 50 seq x 5,000,000 sites" {
   run -0 $bin -c huge.afa.gz
